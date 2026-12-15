@@ -4,112 +4,140 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing GitHub release version to retry, without the v prefix
+        required: true
+        type: string
 
-# Default to read-only; the build job elevates to contents: write below
-# because it is the only job that creates a GitHub Release.
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Scanner tests
+  prepare:
+    name: Build or retrieve Quell VSIX
+    if: github.event_name == 'push' || (github.ref == 'refs/heads/main' && vars.MARKETPLACE_READY == 'true')
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
+      - name: Check release version
+        id: version
+        env:
+          RETRY_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$RETRY_VERSION"
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Expected a Quell release version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: github.event_name == 'push'
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Test and package the tagged version
+        if: github.event_name == 'push'
+        run: |
+          npm ci
+          npm test
+          npx --yes @vscode/vsce@4.1.1 package --no-dependencies
 
-      - name: Compile + run scanner tests
-        run: npm test
+      - name: Retrieve the original GitHub release for a retry
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "quell-$VERSION.vsix"
 
-  build:
-    name: Build VSIX
-    needs: test
+      - name: Verify the extension identity and version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          unzip -p "quell-$VERSION.vsix" extension/package.json |
+            jq -e --arg version "$VERSION" '
+              .publisher == "Sonofg0tham" and .name == "quell" and .version == $version
+            '
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vsix
+          path: quell-${{ steps.version.outputs.version }}.vsix
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub release
+    if: github.event_name == 'push'
+    needs: prepare
     runs-on: ubuntu-latest
     permissions:
-      contents: write # needed by softprops/action-gh-release to create the release
-
+      contents: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          node-version: '20'
-
-      - name: Install dependencies
-        run: npm ci
-
-      # Pinned, and the modern package name. The old unscoped `vsce` is
-      # deprecated, and leaving it unpinned meant the job that BUILDS the
-      # artefact ran whatever version npm served that day, while the job that
-      # publishes it was carefully pinned. The build step is the one that
-      # decides what ends up in the VSIX, so it matters at least as much.
-      - name: Package extension
-        run: npx --yes @vscode/vsce@3.9.2 package --no-dependencies
-
-      - name: Get version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+          name: vsix
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
-          name: "Quell v${{ steps.version.outputs.VERSION }}"
+          name: "Quell v${{ needs.prepare.outputs.version }}"
           body: |
             See [CHANGELOG.md](https://github.com/craigmccart/Quell/blob/main/CHANGELOG.md)
             for what's changed in this release.
-          files: "quell-${{ steps.version.outputs.VERSION }}.vsix"
+          files: "quell-${{ needs.prepare.outputs.version }}.vsix"
+          fail_on_unmatched_files: true
           draft: false
           prerelease: false
 
-      - name: Upload VSIX artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: vsix
-          path: "quell-${{ steps.version.outputs.VERSION }}.vsix"
-
-  publish-marketplaces:
-    # Publishes the VSIX to the VS Code Marketplace and Open VSX.
-    # Only runs once BOTH are true:
-    #   1. The repo variable MARKETPLACE_READY is 'true'
-    #      (gh variable set MARKETPLACE_READY --body true)
-    #   2. The VSCE_PAT and OVSX_PAT secrets exist:
-    #      - VSCE_PAT: Azure DevOps PAT with Marketplace > Manage scope
-    #        (https://dev.azure.com > User settings > Personal access tokens)
-    #      - OVSX_PAT: token from https://open-vsx.org/user-settings/tokens
-    # Until then this job is skipped so tag pushes never fail.
-    name: Publish to VS Marketplace + Open VSX
-    if: vars.MARKETPLACE_READY == 'true'
-    needs: build
+  publish-microsoft:
+    name: Publish to VS Code Marketplace
+    needs: [prepare, release]
+    # A manual retry skips the GitHub release job and uses the original VSIX.
+    if: &publish >-
+      !cancelled() && vars.MARKETPLACE_READY == 'true' &&
+      needs.prepare.result == 'success' &&
+      (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
+    environment: quell-marketplace
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
-
-      - name: Download VSIX artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+          node-version: '22'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: vsix
+      - name: Publish using Microsoft Trusted Publishing
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath quell-*.vsix --skip-duplicate
 
-      # Publish tools are version-pinned so a compromised "latest" release of
-      # either package can never run inside this job, which holds the PATs.
+  publish-open-vsx:
+    name: Publish to Open VSX
+    needs: [prepare, release]
+    if: *publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vsix
       - name: Publish to Open VSX
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: npx --yes ovsx@1.0.2 publish quell-*.vsix --pat "$OVSX_PAT" --skip-duplicate
-
-      - name: Publish to VS Code Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: npx --yes @vscode/vsce@3.9.2 publish --packagePath quell-*.vsix --skip-duplicate
