@@ -1,36 +1,17 @@
-# Quell Brand Identity
+# Quell
 
-Direction: still water, sealed - calm, discreet, watertight. Quell
-dampens the fire; where Ward is cut iron and ember, Quell is cool
-water and silence.
+Keep the redaction bar in the Q and the E. On dark surfaces use warm ivory
+lettering and a gold bar. On paper use plum lettering and a darker ochre bar.
+The Marketplace banner is dark plum (#241929).
 
-Fonts:
-- Display: Cabinet Grotesk (via Fontshare)
-- Body: Satoshi (via Fontshare)
-- Mono: Fira Code (via Google Fonts)
+## Sidebar
 
-Palette (HSL):
-- Background: hsl(200 14% 8%)      /* cool slate near-black, never #000 */
-- Foreground: hsl(200 12% 92%)     /* off-white, never pure #FFF */
-- Accent: hsl(192 70% 46%)         /* still-water aqua - #23A7C7 */
-- Border: hsl(200 12% 20%)
-- Muted: hsl(200 8% 60%)
+Use the colours in `brand-theme.css`. Dark editors get plum and warm ivory.
+Light editors get cream paper with plum ink. High contrast follows VS Code.
+Gold marks the main action and enabled controls. Rose is for warnings and
+destructive actions. Keep a text label on every state.
 
-Light-mode counterparts:
-- Background: hsl(195 25% 97%)
-- Foreground: hsl(200 14% 11%)
-- Border: hsl(198 15% 86%)
-
-Radius scale: 0.5rem (soft and contained - calm, not cut)
-
-Signature detail: the redaction bar - a solid rounded horizontal bar
-standing in for anything secret, drawn in the accent aqua. It fills
-the Q's counter in the mark (the Sealed-Q), replaces the E's middle
-arm in the wordmark, and recurs anywhere a secret would appear
-(echoing Quell's own {{SECRET_xxx}} placeholders). Secondary motif:
-double braces {{ }} as frames.
-
-VS Code gallery banner: dark, #10171C.
-
-Reserved for this product. Not sonofg0tham. Not Ward. Not any other
-product Craig has built.
+Use Georgia for the title, Calibri for body copy and Consolas for shortcuts
+and section headings. Fall back to local fonts. The webview works offline.
+Give buttons a small corner radius and a solid lower edge that moves down
+on press. Keep keyboard focus visible beyond the edge.

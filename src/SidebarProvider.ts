@@ -104,6 +104,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     private getHtmlForWebview(): string {
         const nonce = crypto.randomBytes(16).toString('base64');
         const config = vscode.workspace.getConfiguration('quell');
+        const themeUri = this._view?.webview.asWebviewUri(
+            vscode.Uri.joinPath(this._extensionUri, 'brand-theme.css')
+        );
         const iconUri = this._view?.webview.asWebviewUri(
             vscode.Uri.joinPath(this._extensionUri, 'assets', 'quell-mark.svg')
         );
@@ -197,63 +200,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
               disclosures, and a dashboard that lists your secrets is the last
               place that should be reachable.
             -->
-            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${this._view?.webview.cspSource} data:; style-src 'nonce-${nonce}' ${this._view?.webview.cspSource}; script-src 'nonce-${nonce}'; connect-src 'none'; form-action 'none'; base-uri 'none';">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${this._view?.webview.cspSource} data:; style-src ${this._view?.webview.cspSource}; script-src 'nonce-${nonce}'; connect-src 'none'; form-action 'none'; base-uri 'none';">
             <title>Quell</title>
-            <style nonce="${nonce}">
-                :root {
-                    --ink: var(--vscode-foreground);
-                    --soft: var(--vscode-descriptionForeground, var(--ink));
-                    --water: #52cee3;
-                    --alert: #ff969a;
-                    --line: var(--vscode-panel-border, color-mix(in srgb, var(--ink) 20%, transparent));
-                    --tint: color-mix(in srgb, var(--water) 10%, transparent);
-                }
-                body.vscode-light, body.vscode-high-contrast-light { --water: #006c80; --alert: #ac292c; }
-                * { box-sizing: border-box; }
-                body { margin: 0; padding: 0; font: 1em/1.45 var(--vscode-font-family); color: var(--ink); }
-                .shell { padding: 14px; container-type: inline-size; }
-                .header, .brand, .shield-header, .shield-label-group, .section-header,
-                .config-row, .finding-item, .clipboard-warning, .safe-state {
-                    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-                }
-                .header { padding-bottom: 16px; }
-                img { width: 40px; display: block; }
-                .brand-name, .scan-count { font-size: 1.5em; font-weight: 650; line-height: 1.2; }
-                .header-stats { text-align: right; }
-                .brand-tag, .scan-label, .shield-desc, .stat-lbl, .finding-more, kbd { color: var(--soft); font-size: .94em; }
-                svg { width: 16px; height: 16px; flex: none; }
-                button, .finding-item {
-                    font: inherit; font-weight: 500; padding: 8px; background: transparent; color: inherit;
-                    border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
-                    display: flex; align-items: center; gap: 7px; justify-content: center;
-                }
-                button:hover, .finding-item:hover { background: var(--vscode-list-hoverBackground); border-color: var(--water); }
-                :focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
-                .btn-cta, .btn-block { width: 100%; justify-content: start; padding: 10px; }
-                .btn-cta { background: #51cee2; color: #10232b; font-weight: 650; border-color: transparent; margin-bottom: 7px; }
-                .btn-cta:hover { background: #80e1ef; }
-                kbd { margin-left: auto; font: .9em var(--vscode-editor-font-family); }
-                .btn-cta kbd { color: inherit; }
-                .shield-card { padding: 10px 0; } .stacked { border-top: 1px solid var(--line); }
-                .shield-title { font-weight: 600; }
-                .shield-desc { margin-top: 4px; }
-                .toggle-btn, .badge { padding: 3px 9px; font-size: .9em; font-weight: 650; }
-                .on, .badge-safe, .val-on, .safe-state, .accent-teal .stat-num { color: var(--water); }
-                .on { background: var(--tint); border-color: transparent; }
-                .section-divider { margin: 14px 0; border-top: 1px solid var(--line); }
-                .section-title { color: var(--soft); font-size: .94em; font-weight: 600; margin: 0 0 8px; }
-                .tool-grid, .stats-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
-                .full-width { grid-column: 1 / -1; }
-                .danger, .badge-alert, .stat-num-alert, .clipboard-warning, .finding-count { color: var(--alert); }
-                .clipboard-warning, .safe-state { justify-content: start; padding: 10px 0; }
-                .stat-box { background: var(--tint); border-radius: 6px; padding: 9px 12px; margin-bottom: 14px; }
-                .stat-num { font-size: 1.35em; font-weight: 600; }
-                .config-row { padding: 4px 0; }
-                .finding-item { justify-content: space-between; margin: 5px 0; }
-                .finding-file { overflow-wrap: anywhere; }
-                @container (max-width: 245px) { button kbd { display: none; } .tool-grid { grid-template-columns: 1fr; } }
-                @media (forced-colors: active) { button { border-color: ButtonText; } }
-            </style>
+            <link rel="stylesheet" href="${themeUri}">
         </head>
         <body>
             <div class="shell">
@@ -262,7 +211,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 <div class="header">
                     <div class="brand">
                         <div class="brand-icon">
-                            <img src="${iconUri}" alt="Quell">
+                            <img src="${iconUri}" alt="">
                         </div>
                         <div>
                             <div class="brand-name">Quell</div>
@@ -328,7 +277,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 <div class="shield-card stacked ${injectionEnabled ? (this._injectionCritical > 0 ? 'shield-off' : 'shield-on') : 'shield-off'}">
                     <div class="shield-header">
                         <div class="shield-label-group">
-                            <span class="shield-dot ${injectionEnabled && this._injectionCritical === 0 ? 'active' : 'inactive'}"></span>
+                            <span class="shield-dot ${!injectionEnabled ? 'inactive' : this._injectionCritical > 0 ? 'critical' : 'active'}"></span>
                             <span class="shield-title">Prompt Injection Guard</span>
                         </div>
                         <button class="toggle-btn ${injectionEnabled ? 'on' : 'off'}"
@@ -336,7 +285,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                             title="Scan the workspace for hidden instructions aimed at your AI assistant"
                             data-quell-command="quell.scanForInjection">SCAN</button>
                     </div>
-                    <div class="shield-desc" id="injection-desc">${injectionStatus}</div>
+                    <div class="shield-desc${injectionEnabled && this._injectionCritical > 0 ? ' danger' : ''}" id="injection-desc">${injectionStatus}</div>
                 </div>
 
                 <div class="section-divider"></div>
@@ -374,7 +323,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 <div class="section">
                     <div class="section-title">Session</div>
                     <div class="stats-row">
-                        <div class="stat-box ${this.sessionScans > 0 ? 'accent-teal' : ''}">
+                        <div class="stat-box ${this.sessionScans > 0 ? 'has-scans' : ''}">
                             <div class="stat-num">${this.sessionScans}</div>
                             <div class="stat-lbl">Scans</div>
                         </div>

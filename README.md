@@ -4,7 +4,7 @@
 </picture>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/craigmccart/Quell/ci.yml?style=flat-square&label=CI)](https://github.com/craigmccart/Quell/actions/workflows/ci.yml)
-[![VS Marketplace](https://img.shields.io/badge/VS%20Marketplace-Quell-23A7C7?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=Sonofg0tham.quell)
+[![VS Marketplace](https://img.shields.io/badge/VS%20Marketplace-Quell-784268?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=Sonofg0tham.quell)
 [![Open VSX](https://img.shields.io/open-vsx/v/Sonofg0tham/quell?style=flat-square&label=Open%20VSX)](https://open-vsx.org/extension/Sonofg0tham/quell)
 [![npm](https://img.shields.io/npm/v/%40sonofg0tham%2Fquell-scanner?style=flat-square&label=quell-scanner)](https://www.npmjs.com/package/@sonofg0tham/quell-scanner)
 
