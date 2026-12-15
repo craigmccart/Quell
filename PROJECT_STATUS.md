@@ -1,15 +1,15 @@
 # Quell - Project Status
 
-The 2.9.3 release candidate adds restore confirmation and a refreshed sidebar. The latest published extension remains 2.9.2 until the release workflow and both listings are verified. The scanner and local Claude plugin are distributed separately.
+Quell 2.9.3 adds restore confirmation and a refreshed sidebar. The scanner and local Claude plugin are distributed separately.
 
-The release candidate adds four restore policy tests to the 340 existing scanner and hook tests. See the [README](README.md) for coverage and limits.
+The test suite covers 277 scanner cases, 63 hook cases and four restore policy cases. See the [README](README.md) for coverage and limits.
 
 ## Snapshot
 
 - **Repo**: [craigmccart/Quell](https://github.com/craigmccart/Quell)
 - **Publisher**: `Sonofg0tham`
 - **Licence**: MIT
-- **VS Code extension**: v2.9.2 (released 2026-09-15), live on the
+- **VS Code extension**: v2.9.3 (released 2026-12-15), live on the
   [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Sonofg0tham.quell)
   and [Open VSX](https://open-vsx.org/extension/Sonofg0tham/quell)
 - **Scanner package**: [`@sonofg0tham/quell-scanner@0.3.0`](https://www.npmjs.com/package/@sonofg0tham/quell-scanner)
@@ -80,30 +80,29 @@ Measured on 2026-11-18 on `main`:
 
 ## Release process
 
-Releases are driven by tags:
+1. Update the extension version, lockfile and changelog. Merge the changes into `main`.
+2. Tag the merged commit with `v` followed by the extension version and push that tag.
+3. The [Release workflow](.github/workflows/release.yml) runs tests, packages the extension and checks the publisher, name and version inside the VSIX. It attaches that file to the GitHub release.
+4. When the repository variable `MARKETPLACE_READY` is `true`, separate jobs automatically publish the same file to both stores. Disabling the variable still allows GitHub releases.
 
-1. Bump the version in `package.json` and update `CHANGELOG.md`.
-2. Commit and push to `main`.
-3. Push a tag, for example `git tag v2.9.3; git push origin v2.9.3`.
-4. The release workflow runs the test suite, builds the VSIX, creates the
-   GitHub Release and attaches the VSIX.
-5. If the `MARKETPLACE_READY` repo variable is `true`, it then publishes to
-   Open VSX and the VS Code Marketplace using the `OVSX_PAT` and `VSCE_PAT`
-   secrets.
+### Publishing access
 
-A tag push therefore publishes publicly with no further confirmation. Setting
-`MARKETPLACE_READY` to anything other than `true` disarms the publish step but
-still produces a GitHub Release.
+The [Microsoft Trusted Publishing policy](https://marketplace.visualstudio.com/manage/publishers/sonofg0tham)
+for `Sonofg0tham` trusts `craigmccart/Quell`, workflow `release.yml` and GitHub environment
+`quell-marketplace`. The environment accepts the `main` branch and `v*.*.*` tags.
+Only the Microsoft job requests a short-lived credential using `vsce publish --oidc`.
+Keep these names in sync if you rename the repository, workflow or environment.
 
-If a marketplace publish fails after the GitHub Release exists, the
-`Publish existing release` workflow (manual trigger) downloads the VSIX from
-that release and publishes it again. Open VSX runs first so a VS Code
-Marketplace failure cannot block it.
+Open VSX uses the separate `OVSX_PAT` repository secret. A failure in one store
+does not prevent the other job from running.
 
-Note for any future release: the automated VS Code Marketplace publish for
-v2.9.2 failed (a gallery timeout, then an expired `VSCE_PAT`). Open VSX
-published through the workflow, and the Marketplace listing shows v2.9.2. The
-`VSCE_PAT` secret will need renewing before the next automated release.
+### Retry an existing release
+
+In GitHub Actions, choose **Release**, then **Run workflow** on `main`.
+Enter the existing version without the `v` prefix, for example `2.9.3`.
+The retry retrieves the original VSIX from the GitHub release, checks its identity
+and skips versions already present in each store. It can publish to a store
+where that version is missing. It does not rebuild or retag the extension.
 
 ## Possible future work
 
