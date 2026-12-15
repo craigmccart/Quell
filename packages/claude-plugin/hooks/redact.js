@@ -19,9 +19,7 @@
  * support mutating the prompt that goes to the model. The available options
  * are `additionalContext` (added alongside the original — secret still goes
  * through) or `decision: "block"` / exit 2 (prompt erased from context). We
- * pick the second so the secret never reaches Claude. v0.2 will add a vault
- * + restore command so the placeholder version round-trips without losing
- * the real values.
+ * pick the second so the secret never reaches Claude. This hook has no vault.
  */
 
 'use strict';
@@ -139,17 +137,12 @@ process.stdin.on('end', () => {
     const types = Array.from(result.detectedTypes || []).join(', ') || 'unknown';
     const message = [
         '',
-        '🛡️  Quell blocked your prompt — ' + count + ' secret(s) detected (' + types + ').',
-        'Your original prompt was NOT sent to Claude.',
+        'Quell blocked this prompt. ' + count + ' match' + (count === 1 ? '' : 'es') + ' (' + types + ').',
+        'Review the redacted text before resubmitting.',
         '',
-        'Copy this redacted version and resubmit if you want to proceed:',
-        '',
-        '─────────────────────────────────────────────────────────────',
         result.redactedText,
-        '─────────────────────────────────────────────────────────────',
         '',
-        'A future Quell release will add a vault + /quell-restore command so the',
-        'placeholders round-trip back to real values automatically.',
+        'This plugin does not store the original values.',
         '',
     ].join('\n');
 

@@ -2,6 +2,11 @@
 
 All notable changes to Quell will be documented in this file.
 
+## [2.9.3] - Unreleased
+
+- Ask before restoring real secrets into a different or unknown document. Cancel if the document changes during restore.
+- Refresh the sidebar and clarify the limits of clipboard checks, exclusion rules and the separate Claude Code plugin.
+
 ## [2.9.2] - 2026-09-15
 
 ### Identity and links

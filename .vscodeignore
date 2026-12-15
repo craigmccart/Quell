@@ -42,3 +42,5 @@ POSITIONING.md
 .aiexclude
 .aiignore
 .aiderignore
+tests/**
+assets/screenshot-*.png

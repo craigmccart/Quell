@@ -17,6 +17,7 @@
         ]
     },
     "include": [
+        "src/restorePolicy.ts",
         "packages/scanner/src/SecretScanner.ts",
         "packages/scanner/src/PromptGuard.ts",
         "packages/scanner/src/EnvRedactor.ts",
