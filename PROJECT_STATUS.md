@@ -1,13 +1,8 @@
 # Quell - Project Status
 
-Where Quell stands today and what could come next. Quell is now a finished
-portfolio project: it works, it is published, and it is maintained for
-dependency and security updates. There is no active feature work.
+The 2.9.3 release candidate adds restore confirmation and a refreshed sidebar. The latest published extension remains 2.9.2 until the release workflow and both listings are verified. The scanner and local Claude plugin are distributed separately.
 
-For the full history of changes, see [CHANGELOG.md](CHANGELOG.md). For product
-positioning and commercial ideas, see [POSITIONING.md](POSITIONING.md).
-
-*Last updated: 2026-11-18*
+The release candidate adds four restore policy tests to the 340 existing scanner and hook tests. See the [README](README.md) for coverage and limits.
 
 ## Snapshot
 
@@ -28,7 +23,7 @@ positioning and commercial ideas, see [POSITIONING.md](POSITIONING.md).
 
 Quell guards both directions between a developer and their AI tools:
 
-- **Outbound**: stops secrets reaching a model. Regex plus Shannon entropy
+- **Outbound**: helps redact detected secrets before sharing. Regex plus Shannon entropy
   detection, redaction to `{{SECRET_…}}` placeholders, real values kept in the
   OS keychain.
 - **Inbound**: flags prompt injection hidden in files the model will read.
@@ -125,11 +120,6 @@ the project picks up again.
   description that is present today. Pinning would hash each server's tool
   descriptions on approval and warn when they change, which catches the
   rug-pull case (CVE-2025-54136).
-- **Placeholders are bearer references.** Anyone who sees a `{{SECRET_…}}`
-  placeholder in a shared transcript knows a vault key, and restoring into an
-  attacker-supplied file would write real values into it. This needs a design
-  decision, probably recording each placeholder's origin document and warning
-  on cross-file restore, rather than a quick patch.
 - **Intercepting other extensions' prompts.** It is unverified whether a VS Code
   extension can intercept prompts sent by another extension. The Chat
   Participant and Language Model APIs let you contribute, not intercept. This

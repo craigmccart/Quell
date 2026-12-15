@@ -103,7 +103,7 @@ export const SHIELD_COVERAGE: ShieldCoverage[] = [
     { tool: 'Aider', file: '.aiderignore', blocksIndexing: true, terminalBypass: true, note: 'Excludes files from the repo map.' },
     { tool: 'Cline / Roo', file: '.clineignore / .rooignore', blocksIndexing: true, terminalBypass: true, note: 'Excluded from context; command execution is unrestricted.' },
     { tool: 'GitHub Copilot', file: '— none —', blocksIndexing: false, terminalBypass: true, note: 'No per-developer exclusion exists. Content exclusion is org-level only and does not apply in Agent or Edit mode.' },
-    { tool: 'Claude Code', file: '.claude/settings.json', blocksIndexing: true, terminalBypass: false, note: 'The only mechanism here that also blocks shell reads — a deny rule stops `cat .env`, not just indexing. Written by merge, so your own settings and deny rules are preserved.' },
+    { tool: 'Claude Code', file: '.claude/settings.json', blocksIndexing: true, terminalBypass: true, note: 'Read rules cover built-in file tools and some recognised commands. Shell access can still reach excluded files.' },
 ];
 
 /**
@@ -111,8 +111,8 @@ export const SHIELD_COVERAGE: ShieldCoverage[] = [
  *
  * Every other entry in IGNORE_FILES is context exclusion: it keeps a file out of
  * the index, but an agent that decides to run `cat .env` still gets it. Claude
- * Code's deny list is the one mechanism in this product that also stops the
- * shell read, so it is the only place the shield is more than best-effort.
+ * Code applies deny rules to recognised commands, but an arbitrary
+ * shell read can still succeed.
  *
  * A `Read` deny also covers `Edit` on the same path.
  */

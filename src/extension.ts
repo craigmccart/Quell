@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { documentId, needsConfirmation } from './restorePolicy';
 import * as crypto from 'crypto';
 import { SecretScanner, PromptGuard, McpGuard, DEFAULT_MCP_CONFIG, McpFinding } from '../packages/scanner/src';
 import { EnvManager } from './EnvManager';
@@ -74,8 +75,12 @@ function queueVaultIndexOp(op: () => Promise<void>): Promise<void> {
     return vaultIndexQueue;
 }
 
-async function vaultIndexAdd(context: vscode.ExtensionContext, placeholder: string): Promise<void> {
+// Only keep a digest of a persistent document URI. Clipboard, chat and
+// untitled buffers have no durable source and always require confirmation.
+const originKey = (placeholder: string) => 'quell.origin.' + placeholder;
+async function vaultIndexAdd(context: vscode.ExtensionContext, placeholder: string, source?: vscode.Uri): Promise<void> {
     return queueVaultIndexOp(async () => {
+        await context.globalState.update(originKey(placeholder), source && documentId(source));
         const stored = context.globalState.get<string[]>(VAULT_INDEX_KEY, []);
         const index = new Set<string>(stored);
         if (!index.has(placeholder)) {
@@ -87,6 +92,9 @@ async function vaultIndexAdd(context: vscode.ExtensionContext, placeholder: stri
 
 async function vaultIndexClear(context: vscode.ExtensionContext): Promise<void> {
     return queueVaultIndexOp(async () => {
+        for (const key of context.globalState.get<string[]>(VAULT_INDEX_KEY, [])) {
+            await context.globalState.update(originKey(key), undefined);
+        }
         await context.globalState.update(VAULT_INDEX_KEY, []);
     });
 }
@@ -95,6 +103,7 @@ async function vaultIndexRemove(context: vscode.ExtensionContext, placeholder: s
     return queueVaultIndexOp(async () => {
         const stored = context.globalState.get<string[]>(VAULT_INDEX_KEY, []);
         const index = new Set<string>(stored);
+        await context.globalState.update(originKey(placeholder), undefined);
         if (index.delete(placeholder)) {
             await context.globalState.update(VAULT_INDEX_KEY, Array.from(index));
         }
@@ -362,6 +371,18 @@ export function activate(context: vscode.ExtensionContext) {
             return;
         }
 
+        const version = document.version;
+        const target = documentId(document.uri);
+        const origins = matches.map(key => context.globalState.get<string>(originKey(key)));
+        if (needsConfirmation(target, origins)) {
+            const choice = await vscode.window.showWarningMessage(
+                'Restore real secrets into this document?',
+                { modal: true, detail: document.uri.toString(true) +
+                    '\n\nSome placeholders came from another document or have no recorded origin. Only restore into a file you trust. The values may be saved or shared.' },
+                'Restore here'
+            );
+            if (choice !== 'Restore here') { return; }
+        }
         let restoredText = text;
         let restoredCount = 0;
         const uniqueMatches = [...new Set(matches)];
@@ -387,7 +408,7 @@ export function activate(context: vscode.ExtensionContext) {
                 // document. If the user moved to a different editor during the awaits above,
                 // abort rather than de-redacting secrets into the wrong file. (A null active
                 // editor means focus is on the sidebar/webview, which is a legitimate flow.)
-                if (vscode.window.activeTextEditor && vscode.window.activeTextEditor !== editor) {
+                if (document.isClosed || document.version !== version || (vscode.window.activeTextEditor || lastActiveEditor) !== editor) {
                     vscode.window.showWarningMessage('Quell: Active editor changed, restore aborted to avoid writing secrets into the wrong file.');
                     return;
                 }
@@ -460,7 +481,7 @@ export function activate(context: vscode.ExtensionContext) {
         // Store secrets securely
         for (const [placeholder, secretValue] of secrets) {
             await context.secrets.store(placeholder, secretValue);
-            await vaultIndexAdd(context, placeholder);
+            await vaultIndexAdd(context, placeholder, editor.document.uri);
         }
 
         // Range spans the snapshot text we scanned — applyReplace returns false
@@ -525,7 +546,7 @@ export function activate(context: vscode.ExtensionContext) {
         // Store & replace
         for (const [placeholder, secretValue] of secrets) {
             await context.secrets.store(placeholder, secretValue);
-            await vaultIndexAdd(context, placeholder);
+            await vaultIndexAdd(context, placeholder, editor.document.uri);
         }
 
         const ok = await applyReplace(editor, selection, redactedText);
@@ -842,7 +863,7 @@ export function activate(context: vscode.ExtensionContext) {
             // Store secrets in keychain for later restore
             for (const [placeholder, secretValue] of secrets) {
                 await context.secrets.store(placeholder, secretValue);
-                await vaultIndexAdd(context, placeholder);
+                await vaultIndexAdd(context, placeholder, editor.document.uri);
             }
 
             await vscode.env.clipboard.writeText(outbound.text);
@@ -850,7 +871,7 @@ export function activate(context: vscode.ExtensionContext) {
             const typesList = Array.from(detectedTypes).join(', ');
             vscode.window.showInformationMessage(
                 `🛡️ Quell: Copied redacted text to clipboard — ${secrets.size} secret(s) removed [${typesList}]` +
-                `${outbound.note}. Safe to paste into AI chat!`
+                `${outbound.note}. Review before sharing.`
             );
 
             StatusBar.setAlert(secrets.size);
@@ -881,7 +902,7 @@ export function activate(context: vscode.ExtensionContext) {
         sidebarProvider.setAiShield(true);
         Logger.info(`AI Shield ENABLED — injected patterns into ${created} ignore file(s).`);
         vscode.window.showInformationMessage(
-            `🛡️ Quell AI Shield ON — AI indexers are now blocked from reading your secret files in ${created} ignore file(s).`
+            `Quell updated ${created} exclusion files. Coverage depends on the tool.`
         );
     });
 
@@ -897,7 +918,7 @@ export function activate(context: vscode.ExtensionContext) {
         StatusBar.setAiShield(false);
         sidebarProvider.setAiShield(false);
         Logger.info('AI Shield DISABLED.');
-        vscode.window.showInformationMessage('🛡️ Quell AI Shield OFF — AI indexers can now access all files.');
+        vscode.window.showInformationMessage('Quell removed its indexing exclusions.');
     });
 
     // ─────────────────────────────────────────
@@ -906,7 +927,7 @@ export function activate(context: vscode.ExtensionContext) {
     // 16. Clipboard Sentry & Auto-Sanitizer
     //     Polls clipboard when window is focused.
     //     If autoSanitizeClipboard is enabled, it
-    //     instantly strips secrets from clipboard
+    //     replaces matches on the next clipboard check
     //     and stores them securely.
     // ─────────────────────────────────────────
     let lastClipboardText = '';
@@ -936,7 +957,7 @@ export function activate(context: vscode.ExtensionContext) {
                     
                     Logger.warn(`CLIPBOARD SENTRY: Auto-sanitized ${secrets.size} secret(s) [${typesList}].`);
                     vscode.window.withProgress(
-                        { location: vscode.ProgressLocation.Notification, title: `🛡️ Quell: Auto-sanitized ${secrets.size} secret(s) [${typesList}]. Safe to paste.`, cancellable: false },
+                        { location: vscode.ProgressLocation.Notification, title: `🛡️ Quell: Auto-sanitized ${secrets.size} secret(s) [${typesList}]. Review before sharing.`, cancellable: false },
                         () => new Promise(resolve => setTimeout(resolve, 5000))
                     );
                     
@@ -964,10 +985,10 @@ export function activate(context: vscode.ExtensionContext) {
                                 await vscode.env.clipboard.writeText(redactedText);
                                 lastClipboardText = redactedText;
                                 Logger.warn(`CLIPBOARD SENTRY: Manually sanitized ${secrets.size} secret(s) [${typesList}].`);
-                                vscode.window.showInformationMessage('🛡️ Quell: Clipboard sanitised. Safe to paste.');
+                                vscode.window.showInformationMessage('🛡️ Quell: Clipboard sanitised. Review before sharing.');
                             } else if (choice === 'Enable Auto-Sanitize') {
                                 vscode.workspace.getConfiguration('quell').update('autoSanitizeClipboard', true, vscode.ConfigurationTarget.Global);
-                                vscode.window.showInformationMessage('🛡️ Quell: Auto-sanitize enabled. Future secrets will be instantly protected.');
+                                vscode.window.showInformationMessage('🛡️ Quell: Auto-sanitize enabled. Checks run while this window has focus.');
                             } else if (choice === 'How to copy safely?') {
                                 vscode.window.showInformationMessage(
                                     '1. Select the text in your editor.\n2. Press Ctrl+Shift+C (Copy Redacted).\n3. Paste into AI chat — secrets are replaced with safe placeholders.'
@@ -1028,7 +1049,7 @@ export function activate(context: vscode.ExtensionContext) {
             const uuid = crypto.randomUUID().replace(/-/g, '');
             const placeholder = `{{SECRET_${uuid}}}`;
             await context.secrets.store(placeholder, secretValue);
-            await vaultIndexAdd(context, placeholder);
+            await vaultIndexAdd(context, placeholder, uri);
 
             const edit = new vscode.WorkspaceEdit();
             edit.replace(uri, range, placeholder);
@@ -1282,7 +1303,7 @@ export function activate(context: vscode.ExtensionContext) {
 
 
     // Welcome toast on first activation
-    Logger.info('All systems operational. Your secrets are protected.');
+    Logger.info('Quell activated.');
 }
 
 

@@ -10,7 +10,7 @@ If you only read one thing, read [Which part do I use when?](#which-part-do-i-us
 
 Quell sits between you and your AI tools and watches traffic in **both directions**.
 
-**Going out**, it stops your secrets reaching a model. You copy some code, Quell swaps the API key for a placeholder before it lands on your clipboard.
+**Going out**, use Copy Redacted when sharing code. Quell swaps the API key for a placeholder before it lands on your clipboard.
 
 **Coming in**, it stops someone else's instructions reaching your model. You ask your assistant to read a file, Quell checks that file isn't secretly talking to it behind your back.
 
@@ -72,7 +72,9 @@ This writes ignore-file entries so AI IDEs don't index your `.env`, private keys
 
 In the sidebar, **Clipboard Auto-Sanitize**. Off by default.
 
-On, Quell watches your clipboard and swaps out secrets within about a second of you copying them. This is the one setting that protects you when you forget to use `Ctrl+Shift+C`, which is most of the time.
+While the editor has focus, Quell checks once a second. A quick paste or window switch can beat the check. Use Copy Redacted and review the result before sharing.
+
+Restoring to another document or from an unknown source prompts for confirmation. Check the destination before accepting.
 
 The trade-off is real, so decide deliberately: if you copy a live API key intending to paste it into a cloud console, you'll get a placeholder instead. The value isn't lost, it's in your keychain, but you'd need to paste the placeholder into an editor and run `Quell: Restore Secrets in Active File` to get it back. Turn it on if you mostly copy code, leave it off if you shuffle credentials between systems a lot.
 
@@ -136,7 +138,7 @@ This is called ASCII smuggling and it's the mechanism behind several 2025 and 20
 
 It decodes the payload and shows you the actual words. Then **Strip Hidden Characters** removes them, and the visible text is completely unchanged, because what it removed was invisible.
 
-It also runs automatically on anything the Claude Code plugin reads, and tells the model the content is data rather than instructions.
+It also runs on supported tool results when the Claude Code hooks run, and tells the model the content is data rather than instructions.
 
 **Why it matters:** you can't review what you can't see. This is the only category here where reading the file carefully would not have saved you.
 
@@ -211,7 +213,7 @@ This is extremely common. Scanning of public GitHub found tens of thousands of l
 
 Worth knowing before you rely on any of it.
 
-**Ignore files are not access control.** They keep files out of the index. They don't stop an agent deciding to run `cat .env`. Only Claude Code's deny rules block that, which is why Quell writes those separately.
+**Ignore files are not access control.** They keep files out of the index. They don't stop an agent deciding to run `cat .env`. Claude Code deny rules cover some recognised commands. Other shell reads remain possible.
 
 **The instruction-phrase detector has false positives by design.** It fires on writing that quotes attack phrases, so security documentation trips it. Running Quell over Quell's own repo flags its own test suite, which is the correct answer. Whitelist patterns or turn off `quell.injection.detectInstructionOverrides` if you write about this subject.
 
